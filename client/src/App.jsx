@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
 const fallbackEntries = [
   { _id: "1", id: "JF-1024", trader: "Ramesh Patel", lot: "LOT-241", workIn: 240, workOut: 180, status: "In progress", date: "7 Dec, 10:30" },
   { _id: "2", id: "JF-1023", trader: "Jignesh Shah", lot: "LOT-240", workIn: 320, workOut: 320, status: "Completed", date: "7 Dec, 09:45" },
@@ -38,12 +40,15 @@ export default function App() {
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    fetch("/api/entries")
-      .then((response) => response.ok ? response.json() : Promise.reject())
+    fetch(`${API_BASE_URL}/api/entries`)
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unable to load entries")))
       .then((data) => {
-        if (Array.isArray(data) && data.length) setEntries(data);
+        if (Array.isArray(data)) setEntries(data);
       })
-      .catch(() => {});
+      .catch((error) => {
+        console.error("Unable to load entries:", error);
+        setToast({ type: "error", message: "Backend unavailable. Showing demo data." });
+      });
   }, []);
 
   useEffect(() => {
@@ -96,7 +101,7 @@ export default function App() {
 
     setSaving(true);
     try {
-      const response = await fetch("/api/entries", {
+      const response = await fetch(`${API_BASE_URL}/api/entries`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
@@ -119,8 +124,12 @@ export default function App() {
 
   async function deleteEntry(entry) {
     try {
-      await fetch(`/api/entries/${entry._id}`, { method: "DELETE" });
-    } catch {}
+      const response = await fetch(`${API_BASE_URL}/api/entries/${entry._id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Unable to delete entry.");
+    } catch (error) {
+      setToast({ type: "error", message: error.message || "Unable to delete entry." });
+      return;
+    }
     setEntries((current) => current.filter((item) => item._id !== entry._id));
   }
 
